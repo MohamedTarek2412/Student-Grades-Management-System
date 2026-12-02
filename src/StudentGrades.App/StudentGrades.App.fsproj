@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AppState.fs" />
+    <Compile Include="Format.fs" />
+    <Compile Include="Startup.fs" />
+    <Compile Include="Theme.fs" />
+    <Compile Include="Dialogs.fs" />
+    <Compile Include="LoginForm.fs" />
+    <Compile Include="DashboardView.fs" />
+    <Compile Include="StudentsView.fs" />
+    <Compile Include="GradesView.fs" />
+    <Compile Include="ReportsView.fs" />
+    <Compile Include="MainForm.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StudentGrades.Core\StudentGrades.Core.fsproj" />
+    <ProjectReference Include="..\StudentGrades.Data\StudentGrades.Data.fsproj" />
+  </ItemGroup>
+</Project>
