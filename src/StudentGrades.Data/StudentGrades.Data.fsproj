@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Dtos.fs" />
+    <Compile Include="Seed.fs" />
+    <Compile Include="JsonRepository.fs" />
+    <Compile Include="Recovery.fs" />
+    <Compile Include="InstanceLock.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\StudentGrades.Core\StudentGrades.Core.fsproj" />
+  </ItemGroup>
+</Project>
