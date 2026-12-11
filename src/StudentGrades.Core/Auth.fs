@@ -38,24 +38,31 @@ module Auth =
             | true, value -> Some value
             | _ -> None
 
+    /// Decodes Base64 strictly without ignoring embedded or surrounding whitespace.
+    let private tryFromBase64Strict (text: string) : byte[] option =
+        if isNull text || text.Length = 0 || (text |> Seq.exists Char.IsWhiteSpace) then
+            None
+        else
+            try
+                Some(Convert.FromBase64String text)
+            with :? FormatException ->
+                None
+
     /// (iterations, hash bytes) from a stored hash, or None if it is malformed or out of range.
     /// Two formats: "<iterations>$<Base64>" and the legacy bare Base64 (100,000 iterations).
     let private decode (stored: string) : (int * byte[]) option =
-        try
-            let parsed =
-                match stored with
-                | null -> None
-                | s when s.Contains '$' ->
-                    match s.Split('$') with
-                    | [| count; hashText |] -> tryParseIterations count |> Option.map (fun n -> n, hashText)
-                    | _ -> None
-                | s -> Some(LegacyIterations, s)
-            match parsed with
-            | Some(iterations, hashText) when iterations >= minAcceptedIterations && iterations <= maxAcceptedIterations ->
-                Some(iterations, Convert.FromBase64String hashText)
-            | _ -> None
-        with :? FormatException ->
-            None
+        let parsed =
+            match stored with
+            | null -> None
+            | s when s.Contains '$' ->
+                match s.Split('$') with
+                | [| count; hashText |] -> tryParseIterations count |> Option.map (fun n -> n, hashText)
+                | _ -> None
+            | s -> Some(LegacyIterations, s)
+        match parsed with
+        | Some(iterations, hashText) when iterations >= minAcceptedIterations && iterations <= maxAcceptedIterations ->
+            tryFromBase64Strict hashText |> Option.map (fun bytes -> iterations, bytes)
+        | _ -> None
 
     /// Returns (stored hash, salt). The hash string carries its iteration count.
     let hashPassword (password: string) : string * string =
@@ -64,14 +71,11 @@ module Auth =
         sprintf "%d$%s" CurrentIterations (Convert.ToBase64String hash), Convert.ToBase64String salt
 
     let verifyPassword (password: string) (hash: string) (salt: string) : bool =
-        match decode hash with
-        | None -> false
-        | Some(iterations, expected) ->
-            try
-                let actual = derive password (Convert.FromBase64String salt) iterations
-                CryptographicOperations.FixedTimeEquals(ReadOnlySpan expected, ReadOnlySpan actual)
-            with :? FormatException ->
-                false
+        match decode hash, tryFromBase64Strict salt with
+        | Some(iterations, expected), Some saltBytes ->
+            let actual = derive password saltBytes iterations
+            CryptographicOperations.FixedTimeEquals(ReadOnlySpan expected, ReadOnlySpan actual)
+        | _ -> false
 
     // Sizes of what hashPassword produces; stored text is also capped so a hand-edited file cannot
     // smuggle in huge strings.
@@ -92,14 +96,11 @@ module Auth =
             | None -> Error "the password hash is not in a supported format"
             | Some(_, bytes) when bytes.Length <> hashSize -> Error(sprintf "the password hash must be %d bytes" hashSize)
             | Some _ ->
-                try
-                    let bytes = Convert.FromBase64String salt
-                    if bytes.Length < minSaltBytes || bytes.Length > maxSaltBytes then
-                        Error(sprintf "the salt must be %d to %d bytes" minSaltBytes maxSaltBytes)
-                    else
-                        Ok()
-                with :? FormatException ->
-                    Error "the salt is not valid Base64"
+                match tryFromBase64Strict salt with
+                | None -> Error "the salt is not valid Base64"
+                | Some bytes when bytes.Length < minSaltBytes || bytes.Length > maxSaltBytes ->
+                    Error(sprintf "the salt must be %d to %d bytes" minSaltBytes maxSaltBytes)
+                | Some _ -> Ok()
 
     /// True when the stored hash uses fewer iterations than the current standard.
     let needsUpgrade (user: User) : bool =

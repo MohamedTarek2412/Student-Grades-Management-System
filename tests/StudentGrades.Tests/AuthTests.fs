@@ -122,6 +122,13 @@ let ``empty null and oversized credentials are rejected without throwing`` () =
     Assert.Equal(Error InvalidCredentials, Auth.login users (String('u', Constants.MaxUsernameLength + 1)) "x")
     Assert.Equal(Error InvalidCredentials, Auth.login [] "admin" "admin123")
 
+[<Fact>]
+let ``login accepts a password at the exact 128-character limit`` () =
+    let maxPass = String('p', Constants.MaxPasswordLength)
+    let maxUsers = [ Auth.createUser "maxuser" maxPass Viewer ]
+    Assert.Equal(Viewer, (Auth.login maxUsers "maxuser" maxPass |> TestHelpers.ok).Role)
+    Assert.Equal(Error InvalidCredentials, Auth.login maxUsers "maxuser" (maxPass + "x"))
+
 let private averageMs (n: int) (f: unit -> unit) =
     f () // warm up
     let sw = Stopwatch.StartNew()
@@ -303,3 +310,53 @@ let ``upgrade after login produces the canonical format`` () =
     let up = Auth.upgradeHash u "oldpass"
     Assert.Matches("^600000\$[A-Za-z0-9+/]+=*$", up.PasswordHash)
     Assert.Equal(Ok(), Auth.checkStored up.PasswordHash up.Salt)
+
+let private insertAt (index: int) (insertion: string) (s: string) =
+    s.Substring(0, index) + insertion + s.Substring(index)
+
+[<Theory>]
+[<InlineData(" ")>]
+[<InlineData("\t")>]
+[<InlineData("\n")>]
+[<InlineData("\r")>]
+let ``whitespace inside stored hash Base64 is rejected`` (ws: string) =
+    let u = Auth.createUser "a" "pw" Admin
+    let prefix, hashB64 =
+        match u.PasswordHash.Split('$') with
+        | [| p; b |] -> p, b
+        | _ -> failwith "unexpected hash format"
+    let badPrefixed =
+        [ prefix + "$" + ws + hashB64
+          prefix + "$" + insertAt 4 ws hashB64
+          prefix + "$" + hashB64 + ws ]
+    for h in badPrefixed do
+        Assert.False(Auth.verifyPassword "pw" h u.Salt, h)
+        Assert.True(Result.isError (Auth.checkStored h u.Salt), h)
+        Assert.Equal(Error InvalidCredentials, Auth.login [ { u with PasswordHash = h } ] "a" "pw")
+
+    let leg = legacyUser "old" "pw" Viewer
+    let badLegacy =
+        [ ws + leg.PasswordHash
+          insertAt 4 ws leg.PasswordHash
+          leg.PasswordHash + ws ]
+    for h in badLegacy do
+        Assert.False(Auth.verifyPassword "pw" h leg.Salt, h)
+        Assert.True(Result.isError (Auth.checkStored h leg.Salt), h)
+        Assert.False(Auth.needsUpgrade { leg with PasswordHash = h })
+        Assert.Equal(Error InvalidCredentials, Auth.login [ { leg with PasswordHash = h } ] "old" "pw")
+
+[<Theory>]
+[<InlineData(" ")>]
+[<InlineData("\t")>]
+[<InlineData("\n")>]
+[<InlineData("\r")>]
+let ``whitespace inside stored salt Base64 is rejected`` (ws: string) =
+    let u = Auth.createUser "a" "pw" Admin
+    let badSalts =
+        [ ws + u.Salt
+          insertAt 4 ws u.Salt
+          u.Salt + ws ]
+    for s in badSalts do
+        Assert.False(Auth.verifyPassword "pw" u.PasswordHash s, s)
+        Assert.True(Result.isError (Auth.checkStored u.PasswordHash s), s)
+        Assert.Equal(Error InvalidCredentials, Auth.login [ { u with Salt = s } ] "a" "pw")

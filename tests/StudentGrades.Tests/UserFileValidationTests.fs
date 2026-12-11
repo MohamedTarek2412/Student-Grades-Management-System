@@ -167,3 +167,26 @@ let ``canonical iteration counts and legacy hashes still load`` () =
                      userJson "c" (b64 32) okSalt "Viewer" ])
         |> ok
     Assert.Equal(3, users.Length)
+
+[<Theory>]
+[<InlineData(" ")>]
+[<InlineData("\t")>]
+[<InlineData("\n")>]
+let ``a user file with whitespace inside hash or salt Base64 is corrupt`` (ws: string) =
+    let hashB64 = b64 32
+    let badHashes =
+        [ "600000$" + ws + hashB64
+          "600000$" + hashB64.Substring(0, 4) + ws + hashB64.Substring(4)
+          "600000$" + hashB64 + ws
+          ws + hashB64
+          hashB64.Substring(0, 4) + ws + hashB64.Substring(4)
+          hashB64 + ws ]
+    for h in badHashes do
+        Assert.True(isCorrupt (load (file [ userJson "admin" h okSalt "Admin" ])), h)
+
+    let badSalts =
+        [ ws + okSalt
+          okSalt.Substring(0, 4) + ws + okSalt.Substring(4)
+          okSalt + ws ]
+    for s in badSalts do
+        Assert.True(isCorrupt (load (file [ userJson "admin" okHash s "Admin" ])), s)
