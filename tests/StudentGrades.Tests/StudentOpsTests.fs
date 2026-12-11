@@ -43,6 +43,12 @@ let ``editStudent can change id but not to an existing one`` () =
     Assert.Equal(Error(DuplicateId "S2"), StudentOps.editStudent Admin "S1" "S2" "Ann" base')
 
 [<Fact>]
+let ``editStudent allows an ID change that differs only by case`` () =
+    let r = StudentOps.editStudent Admin "S1" "s1" "Ann" base' |> ok
+    Assert.Equal("s1", r.[0].Id)
+    Assert.Equal(2, r.Length)
+
+[<Fact>]
 let ``editStudent and removeStudent report unknown ids`` () =
     Assert.Equal(Error(NotFound "S9"), StudentOps.editStudent Admin "S9" "S9" "X" base')
     Assert.Equal(Error(NotFound "S9"), StudentOps.removeStudent Admin "S9" base')
@@ -99,6 +105,31 @@ let ``removeGrade removes the grade`` () =
 let ``search matches id or name ignoring case`` (query: string, expected: string) =
     let found = StudentOps.search query base' |> List.map (fun s -> s.Id) |> String.concat ","
     Assert.Equal(expected, found)
+
+[<Fact>]
+let ``search treats regex characters as literal text`` () =
+    let students = [ student "S[1]" "Ann.*" []; student "S1" "Ann" [] ]
+    Assert.Equal<string list>([ "S[1]" ], StudentOps.search "[1]" students |> List.map (fun s -> s.Id))
+    Assert.Equal<string list>([ "S[1]" ], StudentOps.search ".*" students |> List.map (fun s -> s.Id))
+
+[<Fact>]
+let ``seeded operation sequence keeps IDs unique and source list unchanged`` () =
+    let random = System.Random(7319)
+    let source = base'
+    let mutable current = source
+    for i in 1 .. 250 do
+        let id = sprintf "R%d" (random.Next(0, 30))
+        let next =
+            match random.Next(4) with
+            | 0 -> StudentOps.addStudent Admin id (sprintf "Name%d" i) current
+            | 1 -> StudentOps.removeStudent Admin id current
+            | 2 -> StudentOps.editStudent Admin id (sprintf "E%d" i) (sprintf "Name%d" i) current
+            | _ -> StudentOps.addGrade Admin id (sprintf "Course%d" (random.Next(0, 10))) (float (random.Next(0, 101))) current
+        match next with
+        | Ok updated -> current <- updated
+        | Error _ -> ()
+        Assert.False(Keys.hasDuplicates (current |> List.map (fun s -> s.Id)))
+        Assert.Equal<Student list>(base', source)
 
 [<Fact>]
 let ``one case-insensitive definition of "same key" is shared`` () =

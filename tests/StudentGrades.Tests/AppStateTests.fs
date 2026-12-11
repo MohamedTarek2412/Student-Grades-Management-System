@@ -83,6 +83,24 @@ let ``a failed save reports the error and leaves the state unchanged`` () =
     Assert.Equal<Student list>(start, state.Students)
 
 [<Fact>]
+let ``failed saves leave state unchanged for all six mutations`` () =
+    let mutations =
+        [ "AddStudent", fun (state: AppState) -> state.AddStudent("S3", "Cy")
+          "EditStudent", fun state -> state.EditStudent("S1", "S10", "Ann")
+          "RemoveStudent", fun state -> state.RemoveStudent "S1"
+          "AddGrade", fun state -> state.AddGrade("S2", "Art", 70.0)
+          "EditGrade", fun state -> state.EditGrade("S1", "Math", 90.0)
+          "RemoveGrade", fun state -> state.RemoveGrade("S1", "Math") ]
+    for name, mutate in mutations do
+        let repo, saved = memoryRepo true
+        let state = AppState(repo, admin, start)
+        match mutate state with
+        | Error message -> Assert.Contains("disk full", message)
+        | Ok() -> failwithf "%s should fail when saving fails" name
+        Assert.Equal<Student list>(start, state.Students)
+        Assert.Empty saved
+
+[<Fact>]
 let ``validation errors become readable messages`` () =
     let repo, saved = memoryRepo false
     let state = AppState(repo, admin, start)
