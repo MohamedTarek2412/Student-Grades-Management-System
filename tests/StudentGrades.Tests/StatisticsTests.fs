@@ -111,3 +111,75 @@ let ``ranking shares ranks on ties and puts ungraded last without rank`` () =
     let twin = student "S4" "Dee" [ "Math", 80.0; "Art", 60.0 ] // avg 70, ties with Ann
     let r = Statistics.ranking [ cy; bob; ann; twin ] |> List.map (fun (rank, s, _) -> rank, s.Id)
     Assert.Equal<(int option * string) list>([ Some 1, "S1"; Some 1, "S4"; Some 3, "S2"; None, "S3" ], r)
+
+[<Fact>]
+let ``top and lowest performer ties pick the first listed student`` () =
+    let a = student "S1" "First" [ "Math", 70.04 ] // rounds to 70.0
+    let b = student "S2" "Second" [ "Math", 69.96 ] // also rounds to 70.0
+    let lowA = student "S3" "LowFirst" [ "Math", 40.0 ]
+    let lowB = student "S4" "LowSecond" [ "Math", 40.0 ]
+
+    let topAB = Statistics.topPerformer [ a; b ] |> Option.get
+    let topBA = Statistics.topPerformer [ b; a ] |> Option.get
+    Assert.Equal("S1", (fst topAB).Id)
+    Assert.Equal(70.0, snd topAB)
+    Assert.Equal("S2", (fst topBA).Id)
+    Assert.Equal(70.0, snd topBA)
+
+    let lowAB = Statistics.lowestPerformer [ lowA; lowB ] |> Option.get
+    let lowBA = Statistics.lowestPerformer [ lowB; lowA ] |> Option.get
+    Assert.Equal("S3", (fst lowAB).Id)
+    Assert.Equal("S4", (fst lowBA).Id)
+
+[<Fact>]
+let ``class stats and ranking invariants hold across seeded random classes`` () =
+    let rng = System.Random 202604
+    for caseIdx in 1..200 do
+        let studentCount = rng.Next(0, 25)
+        let students =
+            [ for i in 1..studentCount ->
+                let gradeCount = if rng.Next(5) = 0 then 0 else rng.Next(1, 7)
+                let grades =
+                    [ for c in 1..gradeCount ->
+                        let score =
+                            if rng.Next(4) = 0 then float (rng.Next(0, 101))
+                            else System.Math.Round(rng.NextDouble() * 100.0, 2)
+                        sprintf "C%d" c, score ]
+                student (sprintf "S%d_%d" caseIdx i) (sprintf "Student %d" i) grades ]
+
+        let s = Statistics.classStats students
+        Assert.Equal(students.Length, s.StudentCount)
+        Assert.Equal(s.GradedCount, s.PassedCount + s.FailedCount)
+
+        if s.GradedCount = 0 then
+            Assert.Equal(None, s.ClassAverage)
+            Assert.Equal(None, s.PassRate)
+            Assert.Equal(None, s.FailRate)
+            Assert.Equal(None, s.Highest)
+            Assert.Equal(None, s.Lowest)
+        else
+            Assert.True(s.PassRate.IsSome && s.FailRate.IsSome)
+            let passRate = s.PassRate.Value
+            let failRate = s.FailRate.Value
+            Assert.InRange(System.Math.Abs((passRate + failRate) - 100.0), 0.0, 1e-9)
+            Assert.True(s.ClassAverage.IsSome)
+            Assert.True(s.Highest.IsSome && s.Lowest.IsSome)
+            Assert.True(s.Highest.Value.Score >= s.Lowest.Value.Score)
+
+        let ranked = Statistics.ranking students
+        Assert.Equal(students.Length, ranked.Length)
+        let gradedRows = ranked |> List.takeWhile (fun (r, _, _) -> r.IsSome)
+        let ungradedRows = ranked |> List.skip gradedRows.Length
+        Assert.Equal(s.GradedCount, gradedRows.Length)
+        Assert.True(ungradedRows |> List.forall (fun (r, st, avg) -> r.IsNone && avg.IsNone && st.Grades.IsEmpty))
+
+        match gradedRows with
+        | (Some firstRank, _, _) :: _ -> Assert.Equal(1, firstRank)
+        | _ -> ()
+
+        for (r1Opt, _, a1Opt), (r2Opt, _, a2Opt) in List.pairwise gradedRows do
+            let r1, a1 = r1Opt.Value, a1Opt.Value
+            let r2, a2 = r2Opt.Value, a2Opt.Value
+            Assert.True(a1 >= a2, "Ranked averages must be non-increasing")
+            Assert.True(r1 <= r2, "Ranks must be non-decreasing")
+            Assert.Equal((a1 = a2), (r1 = r2))

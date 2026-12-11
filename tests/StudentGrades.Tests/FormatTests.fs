@@ -61,7 +61,20 @@ let ``percent and missing values are formatted`` () =
         Assert.Equal("71.4%", Format.percent (Some 71.428571))
         Assert.Equal("—", Format.percent None)
         Assert.Equal("—", Format.average None)
-        Assert.Equal("No grades", Format.status None))
+        Assert.Equal("No grades", Format.status None)
+        Assert.Equal("No grades", Format.studentStatus (student "S0" "NoGrades" [])))
+
+[<Fact>]
+let ``entry formats present and missing grade entries`` () =
+    withCulture "" (fun () ->
+        Assert.Equal(("—", "No grades recorded yet"), Format.entry None)
+        let entry = { StudentId = "S1"; StudentName = "Nour Ibrahim"; Course = "Programming"; Score = 100.0 }
+        Assert.Equal(("100", "Nour Ibrahim — Programming"), Format.entry (Some entry))
+        let fractional = { entry with Score = 87.456 }
+        Assert.Equal(("87.46", "Nour Ibrahim — Programming"), Format.entry (Some fractional)))
+    withCulture "de-DE" (fun () ->
+        let fractional = { StudentId = "S1"; StudentName = "Nour Ibrahim"; Course = "Programming"; Score = 87.456 }
+        Assert.Equal(("87,46", "Nour Ibrahim — Programming"), Format.entry (Some fractional)))
 
 // ---- N3: exact text for editing ----
 
