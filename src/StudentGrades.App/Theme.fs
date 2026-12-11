@@ -12,12 +12,12 @@ let blueSoft = Color.FromArgb(219, 234, 254)
 let background = Color.FromArgb(241, 245, 251)
 let surface = Color.White
 let textDark = Color.FromArgb(22, 36, 58)
-let textMuted = Color.FromArgb(100, 116, 139)
+let textMuted = Color.FromArgb(84, 98, 120)
 let textOnNavy = Color.FromArgb(203, 213, 232)
 let border = Color.FromArgb(214, 223, 236)
-let success = Color.FromArgb(21, 128, 90)
+let success = Color.FromArgb(17, 114, 80)
 let danger = Color.FromArgb(190, 42, 58)
-let amber = Color.FromArgb(180, 110, 10)
+let amber = Color.FromArgb(165, 98, 8)
 
 // ---- typography ----
 let private fontName = "Segoe UI"
