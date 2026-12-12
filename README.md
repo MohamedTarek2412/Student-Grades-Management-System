@@ -159,14 +159,14 @@ The assignment requires **at least four team members to contribute actively**, w
 | Member | GitHub username | Area of ownership |
 |---|---|---|
 | Member 1 - Mohamed Tarek | MohamedTarek2412 | Domain rules (types, validation), input dialogs, solution structure and CI, README; integration lead |
-| Member 2 - _name_ | _username_ | Student operations, authorization, session state; architecture document |
-| Member 3 - _name_ | _username_ | Statistics, report screens and styling; demo script |
-| Member 4 - _name_ | _username_ | Authentication, seed data, sign-in window, user-file validation |
-| Member 5 - _name_ | _username_ | JSON persistence and first-run rules; data format document |
-| Member 6 - _name_ | _username_ | Backup recovery, startup flow, single-instance lock; recovery guide |
-| Member 7 - _name_ | _username_ | Main window, student and grade screens, manual testing |
+| Member 2 | MohmedMoOOO | Student operations, authorization, session state; architecture document |
+| Member 3 | tawfikcode | Statistics, report screens and styling; demo script |
+| Member 4 | Shimaafekry | Authentication, seed data, sign-in window, user-file validation |
+| Member 5 | sama1507 | JSON persistence and first-run rules; data format document |
+| Member 6 | JanaNader146 | Backup recovery, startup flow, single-instance lock; recovery guide |
+| Member 7 | _username_ | Main window, student and grade screens, manual testing |
 
-_(Members 2 to 7 are placeholders until their real names and GitHub usernames are added.)_
+_(Usernames for Members 2-6 are the GitHub accounts their commits are linked to. Member 7's username will be added once their commits are linked to their GitHub account.)_
 
 Workflow:
 
