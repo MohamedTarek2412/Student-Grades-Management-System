@@ -58,9 +58,9 @@ let ``arabic usernames load`` () =
 [<InlineData("   ")>]
 [<InlineData("ad\nmin")>]
 [<InlineData("ad\tmin")>]
-[<InlineData("ad​min")>]
-[<InlineData("‮admin")>]
-[<InlineData("admin‏")>]
+[<InlineData("ad\u200Bmin")>]
+[<InlineData("\u202Eadmin")>]
+[<InlineData("admin\u200F")>]
 let ``invalid usernames make the file corrupt`` (username: string) =
     Assert.True(isCorrupt (load (file [ userJson username okHash okSalt "Admin" ])))
 

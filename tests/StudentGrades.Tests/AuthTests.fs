@@ -246,7 +246,7 @@ let ``plain integer iteration counts inside the allowed range verify, log in and
 [<InlineData("")>]                   // nothing before the $
 [<InlineData("٦٠٠٠٠٠")>] // Arabic-Indic digits
 [<InlineData("６０００００")>] // full-width digits
-[<InlineData("‏600000")>]       // hidden direction mark
+[<InlineData("\u200F600000")>]       // hidden direction mark
 [<InlineData("600000 ")>]       // no-break space
 let ``sloppy iteration counts are rejected even when the hash was really computed with 600000`` (prefix: string) =
     let salt = RandomNumberGenerator.GetBytes 16

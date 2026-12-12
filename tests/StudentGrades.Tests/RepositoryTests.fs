@@ -199,7 +199,7 @@ let ``arabic and persian text survives a save and load unchanged`` () =
     withTempDir (fun dir ->
         let students =
             [ student "س-١٠٠١" "أمينة خليل" [ "الرياضيات", 91.5 ]
-              student "S2" "می‌خواهم" [ "مُحَمَّد", 70.0 ] ]
+              student "S2" "می\u200Cخواهم" [ "مُحَمَّد", 70.0 ] ]
         let path = JsonRepository.studentsPath dir
         JsonRepository.saveStudents path students |> ok
         Assert.Equal<Student list>(students, JsonRepository.loadStudents path |> ok))

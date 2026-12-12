@@ -215,20 +215,26 @@ open System.Globalization
 /// A watchdog cancels the dialog if the action did not close it, so a bug shows up as a failed
 /// assertion rather than a test that never returns.
 let private onDialog (action: Form -> unit) =
-    let timer = new System.Windows.Forms.Timer(Interval = 200)
+    // Poll until a second form (the dialog) is really on screen instead of acting after a fixed
+    // delay: a slow machine used to run the action against the main window before the dialog existed.
+    let timer = new System.Windows.Forms.Timer(Interval = 50)
+    let waited = System.Diagnostics.Stopwatch.StartNew()
     timer.Tick.Add(fun _ ->
-        timer.Stop()
-        let dialog = Application.OpenForms.[Application.OpenForms.Count - 1]
-        let watchdog = new System.Windows.Forms.Timer(Interval = 5000)
-        watchdog.Tick.Add(fun _ ->
-            watchdog.Stop()
-            if not dialog.IsDisposed && dialog.Visible then dialog.DialogResult <- DialogResult.Cancel)
-        watchdog.Start()
-        try
+        let forms = Application.OpenForms
+        if forms.Count > 1 && forms.[forms.Count - 1].Visible && forms.[forms.Count - 1].IsHandleCreated then
+            timer.Stop()
+            timer.Dispose()
+            let dialog = forms.[forms.Count - 1]
+            let watchdog = new System.Windows.Forms.Timer(Interval = 8000)
+            watchdog.Tick.Add(fun _ ->
+                watchdog.Stop()
+                watchdog.Dispose()
+                if not dialog.IsDisposed && dialog.Visible then dialog.DialogResult <- DialogResult.Cancel)
+            watchdog.Start()
             action dialog
-        finally
-            // the dialog may already be closed; the watchdog is harmless then
-            ())
+        elif waited.Elapsed > System.TimeSpan.FromSeconds 20.0 then
+            timer.Stop()
+            timer.Dispose())
     timer.Start()
 
 let private button (root: Control) (text: string) =
@@ -292,7 +298,7 @@ let ``the add-student dialog stores Arabic names and rejects hidden characters``
         let message = ref ""
         onDialog (fun d ->
             let boxes = textBoxes d
-            boxes.[0].Text <- "S​9"
+            boxes.[0].Text <- "S\u200B9"
             boxes.[1].Text <- "Test"
             (button d "Save").PerformClick()
             message.Value <- dialogError d
@@ -304,7 +310,7 @@ let ``the add-student dialog stores Arabic names and rejects hidden characters``
         onDialog (fun d ->
             let boxes = textBoxes d
             boxes.[0].Text <- "S9"
-            boxes.[1].Text <- "‏أمينة"
+            boxes.[1].Text <- "\u200Fأمينة"
             (button d "Save").PerformClick()
             message.Value <- dialogError d
             (button d "Cancel").PerformClick())
@@ -320,7 +326,7 @@ let ``the add-student dialog stores Arabic names and rejects hidden characters``
         (button form "Add student").PerformClick()
         let saved = state.Find "س-١٠٠١" |> Option.get
         Assert.Equal(arabic, saved.Name)
-        let persian = "می‌خواهم"
+        let persian = "می\u200Cخواهم"
         onDialog (fun d ->
             let boxes = textBoxes d
             boxes.[0].Text <- "S10"
@@ -337,7 +343,7 @@ let ``the grade dialog accepts a score pasted with direction marks and rejects n
         onDialog (fun d ->
             let boxes = textBoxes d
             boxes.[0].Text <- "Biology"
-            boxes.[1].Text <- "‏-0‏"
+            boxes.[1].Text <- "\u200F-0\u200F"
             (button d "Save").PerformClick())
         (button form "Add grade").PerformClick()
         let g = (state.Find "S1008" |> Option.get).Grades.Head
