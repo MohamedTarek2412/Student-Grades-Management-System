@@ -304,3 +304,62 @@ let ``the new error is described for the user`` () =
     Assert.Contains("users.json", text)
     Assert.Contains("missing", text)
     Assert.Contains("not recreated", text)
+
+// ============ directory conflicts and folder scan access errors ============
+
+[<Fact>]
+let ``a directory named users.json is reported as IoFailure not UsersMissing`` () =
+    withTempDir (fun dir ->
+        install dir
+        let usersDir = JsonRepository.usersPath dir
+        File.Delete usersDir
+        Directory.CreateDirectory usersDir |> ignore
+        match JsonRepository.loadOrSeed dir with
+        | Error(IoFailure(p, _)) -> Assert.Equal(usersDir, p)
+        | other -> failwithf "expected IoFailure, got %A" other
+        Assert.True(Directory.Exists usersDir))
+
+[<Fact>]
+let ``a directory named users.json with a backup is still reported as IoFailure`` () =
+    withTempDir (fun dir ->
+        let usersFile = usersWithBackup dir
+        File.Delete usersFile
+        Directory.CreateDirectory usersFile |> ignore
+        match JsonRepository.loadOrSeed dir with
+        | Error(IoFailure(p, _)) -> Assert.Equal(usersFile, p)
+        | other -> failwithf "expected IoFailure, got %A" other)
+
+[<Fact>]
+let ``startup fails cleanly when users.json is a directory`` () =
+    withTempDir (fun dir ->
+        Directory.CreateDirectory dir |> ignore
+        Directory.CreateDirectory(JsonRepository.usersPath dir) |> ignore
+        match run dir true with
+        | Failed message, probe ->
+            Assert.Empty probe.Prompts
+            Assert.Contains("users.json", message)
+        | Ready _, _ -> failwith "must not start when users.json is a directory")
+
+[<Fact>]
+let ``an unreadable data folder during installation scan returns IoFailure`` () =
+    if OperatingSystem.IsWindows() then
+        withTempDir (fun dir ->
+            Directory.CreateDirectory dir |> ignore
+            let info = DirectoryInfo dir
+            let user = System.Security.Principal.WindowsIdentity.GetCurrent().User
+            let denyRule =
+                System.Security.AccessControl.FileSystemAccessRule(
+                    user,
+                    System.Security.AccessControl.FileSystemRights.ListDirectory,
+                    System.Security.AccessControl.AccessControlType.Deny)
+            let security = FileSystemAclExtensions.GetAccessControl info
+            security.AddAccessRule denyRule
+            FileSystemAclExtensions.SetAccessControl(info, security)
+            try
+                match JsonRepository.loadOrSeed dir with
+                | Error(IoFailure(p, _)) -> Assert.Equal(dir, p)
+                | other -> failwithf "expected IoFailure, got %A" other
+            finally
+                let restore = FileSystemAclExtensions.GetAccessControl info
+                restore.RemoveAccessRule denyRule |> ignore
+                FileSystemAclExtensions.SetAccessControl(info, restore))

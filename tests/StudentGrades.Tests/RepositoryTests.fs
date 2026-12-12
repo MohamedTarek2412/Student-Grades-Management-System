@@ -226,3 +226,28 @@ let ``a negative zero score in a file is loaded as plain zero`` () =
         let score = (JsonRepository.loadStudents path |> ok).Head.Grades.Head.Score
         Assert.Equal(0.0, score)
         Assert.False(Double.IsNegative score))
+
+[<Fact>]
+let ``loading a path that is a directory gives an IoFailure not an empty list`` () =
+    withTempDir (fun dir ->
+        let studentsDir = JsonRepository.studentsPath dir
+        let usersDir = JsonRepository.usersPath dir
+        Directory.CreateDirectory studentsDir |> ignore
+        Directory.CreateDirectory usersDir |> ignore
+        match JsonRepository.loadStudents studentsDir with
+        | Error(IoFailure(p, _)) -> Assert.Equal(studentsDir, p)
+        | other -> failwithf "Expected IoFailure for students directory but got %A" other
+        match JsonRepository.loadUsers usersDir with
+        | Error(IoFailure(p, _)) -> Assert.Equal(usersDir, p)
+        | other -> failwithf "Expected IoFailure for users directory but got %A" other)
+
+[<Fact>]
+let ``loadOrSeed when the data folder path is actually a file returns IoFailure`` () =
+    withTempDir (fun path ->
+        File.WriteAllText(path, "not a directory")
+        try
+            match JsonRepository.loadOrSeed path with
+            | Error(IoFailure(p, _)) -> Assert.Equal(path, p)
+            | other -> failwithf "Expected IoFailure but got %A" other
+        finally
+            if File.Exists path then File.Delete path)

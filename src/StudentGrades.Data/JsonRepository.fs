@@ -70,7 +70,12 @@ module JsonRepository =
     /// Ok None = file does not exist.
     let private readIfExists (path: string) : Result<string option, DataError> =
         ioGuard path (fun () ->
-            if File.Exists path then Ok(Some(File.ReadAllText path)) else Ok None)
+            if Directory.Exists path then
+                Error(IoFailure(path, "Expected a file, but found a directory."))
+            elif File.Exists path then
+                Ok(Some(File.ReadAllText path))
+            else
+                Ok None)
 
     /// Reads and converts a data file. Anything wrong with the CONTENT - bad JSON, wrong shape,
     /// rule violations, or a shape the converters did not anticipate - is reported as `CorruptFile`
@@ -126,27 +131,43 @@ module JsonRepository =
         let seedIfMissing path (save: string -> 'a list -> Result<unit, DataError>) (seed: unit -> 'a list) =
             if File.Exists path then Ok() else save path (seed ())
 
-        let blocked =
-            [ usersPath directory; studentsPath directory ]
-            |> List.tryFind (fun p -> not (File.Exists p) && File.Exists(p + ".bak"))
+        let checkFolder () =
+            ioGuard directory (fun () ->
+                if File.Exists directory then
+                    Error(IoFailure(directory, "The data folder path is a file, not a directory."))
+                else
+                    let usersFile = usersPath directory
+                    let studentsFile = studentsPath directory
+                    match [ usersFile; studentsFile ] |> List.tryFind Directory.Exists with
+                    | Some path -> Error(IoFailure(path, "Expected a file, but found a directory."))
+                    | None ->
+                        let blocked =
+                            [ usersFile; studentsFile ]
+                            |> List.tryFind (fun p -> not (File.Exists p) && File.Exists(p + ".bak"))
 
-        // Evidence of an earlier installation: the student data (or its backup) or a preserved
-        // damaged copy of either file. (A leftover .tmp or the app.lock file is NOT evidence: the
-        // lock exists before the first load, and a crashed very first save leaves only a .tmp.)
-        let existingInstallation () =
-            let exists name = File.Exists(Path.Combine(directory, name))
-            let hasCopies pattern = Directory.Exists directory && not (Seq.isEmpty (Directory.EnumerateFiles(directory, pattern)))
-            exists "students.json"
-            || exists "students.json.bak"
-            || hasCopies "users.json.corrupt-*"
-            || hasCopies "students.json.corrupt-*"
+                        // Evidence of an earlier installation: the student data (or its backup) or a preserved
+                        // damaged copy of either file. (A leftover .tmp or the app.lock file is NOT evidence: the
+                        // lock exists before the first load, and a crashed very first save leaves only a .tmp.)
+                        let existingInstallation () =
+                            let exists name = File.Exists(Path.Combine(directory, name))
+                            let hasCopies pattern =
+                                Directory.Exists directory
+                                && not (Seq.isEmpty (Directory.EnumerateFiles(directory, pattern)))
+                            exists "students.json"
+                            || exists "students.json.bak"
+                            || hasCopies "users.json.corrupt-*"
+                            || hasCopies "students.json.corrupt-*"
 
-        let usersMissing = not (File.Exists(usersPath directory))
+                        let usersMissing = not (File.Exists usersFile)
 
-        match blocked with
-        | Some path -> Error(MissingWithBackup path)
-        | None when usersMissing && existingInstallation () -> Error(UsersMissing(usersPath directory))
-        | None ->
+                        match blocked with
+                        | Some path -> Error(MissingWithBackup path)
+                        | None when usersMissing && existingInstallation () -> Error(UsersMissing usersFile)
+                        | None -> Ok())
+
+        match checkFolder () with
+        | Error e -> Error e
+        | Ok() ->
             let seedUsers = seedIfMissing (usersPath directory) saveUsers Seed.defaultUsers
             let seedStudents = seedIfMissing (studentsPath directory) saveStudents Seed.sampleStudents
             match seedUsers, seedStudents with
