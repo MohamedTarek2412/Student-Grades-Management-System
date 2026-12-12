@@ -164,9 +164,9 @@ The assignment requires **at least four team members to contribute actively**, w
 | Member 4 | Shimaafekry | Authentication, seed data, sign-in window, user-file validation |
 | Member 5 | sama1507 | JSON persistence and first-run rules; data format document |
 | Member 6 | JanaNader146 | Backup recovery, startup flow, single-instance lock; recovery guide |
-| Member 7 | _username_ | Main window, student and grade screens, manual testing |
+| Member 7 | Malak-Yasser-Galal | Main window, student and grade screens, manual testing |
 
-_(Usernames for Members 2-6 are the GitHub accounts their commits are linked to. Member 7's username will be added once their commits are linked to their GitHub account.)_
+_(Usernames for Members 2-6 are the GitHub accounts their commits are linked to; Member 7's username was provided by the team.)_
 
 Workflow:
 
