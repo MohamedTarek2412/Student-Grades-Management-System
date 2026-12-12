@@ -108,3 +108,12 @@ let ``edit text round-trips ten thousand random scores`` () =
                 let x = rng.NextDouble() * 100.0
                 if x > 0.0001 then
                     Assert.True(Validation.parseScore (Format.scoreExact x) = Ok x, sprintf "[%s] %.17g" culture x))
+
+[<Fact>]
+let ``exact tie average is displayed as 50.0 and shown as Passed on screen`` () =
+    // (66.07 + 33.83) / 2 is exactly 49.95. The screen must say 50.0 AND Passed, never 49.9 / Failed.
+    let s = student "S1" "Tie" [ "A", 66.07; "B", 33.83 ]
+    let avg = (Statistics.studentAverage s).Value
+    Assert.Equal("50.0", Format.average (Some avg))
+    Assert.Equal(Some true, Statistics.hasPassed s)
+    Assert.Equal(Format.status (Some true), Format.studentStatus s)

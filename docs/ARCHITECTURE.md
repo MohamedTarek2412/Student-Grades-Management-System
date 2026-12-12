@@ -75,7 +75,7 @@ All functions are pure; failures are `Result` values, never exceptions.
 | Item | Definition |
 |---|---|
 | Student average | mean of the student's scores; `None` if no grades |
-| Rounded average | average rounded to 1 decimal, half away from zero (`Statistics.roundAverage`) |
+| Rounded average | average rounded to 1 decimal, half away from zero (`Statistics.roundAverage`); rounding is done on a `decimal` so exact ties such as 49.95 are not mis-rounded by binary floating point |
 | Passed | rounded average >= 50.0 (`Constants.PassMark`) |
 | Class average | mean of the **graded** students' averages (each student counts equally) |
 | Pass / fail rate | passed (failed) / graded students, in percent |

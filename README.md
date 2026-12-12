@@ -111,7 +111,7 @@ Business rules live in Core; every change goes through `AppState`, which checks 
 ### Definitions used by the statistics
 
 - **Student average** - the mean of the student's course scores.
-- **Displayed average** - the average rounded to **one decimal place** (half away from zero). The same rounded number is used for the Pass/Fail decision, the ranking and the screen, so what you see always agrees with the result.
+- **Displayed average** - the average rounded to **one decimal place** (half away from zero; an exact tie such as 49.95 always becomes 50.0, whatever the computer's binary representation of it). The same rounded number is used for the Pass/Fail decision, the ranking and the screen, so what you see always agrees with the result.
 - **Pass mark** - a student **passes** when the displayed average is **50.0 or higher** (e.g. an average of 49.96 is shown as 50.0 and passes; 49.94 is shown as 49.9 and fails).
 - **Class average** - the **mean of the averages of all graded students**. Each graded student counts equally, whatever number of courses they have. Students without any grades are excluded.
 - **Pass rate / Fail rate** - passed (or failed) students divided by **graded** students, as a percentage.

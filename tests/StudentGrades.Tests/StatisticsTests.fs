@@ -183,3 +183,51 @@ let ``class stats and ranking invariants hold across seeded random classes`` () 
             Assert.True(a1 >= a2, "Ranked averages must be non-increasing")
             Assert.True(r1 <= r2, "Ranks must be non-decreasing")
             Assert.Equal((a1 = a2), (r1 = r2))
+
+// ---- regression: exact decimal ties must round the way the documented rule says ----
+// (a plain Math.Round on the binary double mis-rounded e.g. 49.95 stored as 49.94999...)
+
+[<Fact>]
+let ``exact decimal ties round half away from zero despite binary representation`` () =
+    // (66.07 + 33.83) / 2 is exactly 49.95 -> 50.0 -> Passed, but the double mean is 49.949999999999996
+    // and the old rounding showed 49.9 and FAILED the student.
+    let s = student "S" "Tie" [ "A", 66.07; "B", 33.83 ]
+    Assert.Equal(50.0, Statistics.roundAverage 49.95)
+    Assert.Equal(50.0, Statistics.roundAverage (Statistics.studentAverage s).Value)
+    Assert.Equal(Some true, Statistics.hasPassed s)
+    // exact 25.85 -> 25.9, exact 66.25 -> 66.3, exact 0.05 -> 0.1
+    for (scores, shown) in [ [ 71.91; 28.99 ], 50.5; [ 52.87; 47.83 ], 50.4; [ 34.73; 64.57 ], 49.7 ] do
+        let st = student "S" "X" (scores |> List.mapi (fun i v -> sprintf "C%d" i, v))
+        Assert.Equal(shown, Statistics.roundAverage (Statistics.studentAverage st).Value)
+
+[<Fact>]
+let ``displayed average, pass decision and ranking agree on exact ties`` () =
+    let tie = student "T" "Tie" [ "A", 66.07; "B", 33.83 ] // exact average 49.95 -> 50.0
+    let low = student "L" "Low" [ "A", 49.9 ]
+    let ranked = Statistics.ranking [ low; tie ]
+    Assert.Equal<string list>([ "T"; "L" ], ranked |> List.map (fun (_, s, _) -> s.Id))
+    Assert.Equal(Some 50.0, (Statistics.topPerformer [ low; tie ]) |> Option.map snd)
+    Assert.Equal(Some true, Statistics.hasPassed tie)
+    Assert.Equal(Some false, Statistics.hasPassed low)
+
+[<Fact>]
+let ``rounded average matches exact decimal arithmetic on random classes`` () =
+    // Scores are whole hundredths, so the exact average is rational: sum/(100*n). Round it half-up
+    // with integers only and compare with the production function.
+    let rng = System.Random(20260101)
+    let mutable checkedCount = 0
+    for _ in 1..20000 do
+        let n = rng.Next(1, 7)
+        let hundredths = [ for _ in 1..n -> rng.Next(0, 10001) ] // 0.00 .. 100.00
+        let grades = hundredths |> List.mapi (fun i h -> sprintf "C%d" i, float h / 100.0)
+        let s = student "S" "R" grades
+        let total = hundredths |> List.sum |> int64
+        let expectedTenths = (2L * total + 10L * int64 n) / (20L * int64 n) // floor(x + 1/2)
+        let actual = Statistics.roundAverage (Statistics.studentAverage s).Value
+        Assert.True(
+            System.Math.Abs(actual * 10.0 - float expectedTenths) < 1e-6,
+            sprintf "scores %A: expected %.1f but got %.1f" hundredths (float expectedTenths / 10.0) actual
+        )
+        Assert.Equal(Some(float expectedTenths / 10.0 >= 50.0), Statistics.hasPassed s)
+        checkedCount <- checkedCount + 1
+    Assert.Equal(20000, checkedCount)

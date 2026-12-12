@@ -31,8 +31,12 @@ module Statistics =
 
     /// Averages are shown with one decimal place, so the pass/fail decision, rankings and
     /// the displayed value must all use the SAME rounded number (half away from zero).
+    ///
+    /// The rounding is done on a decimal: converting a double to decimal keeps its 15 significant
+    /// digits, so an exact tie such as (50.1 + 49.8) / 2 = 49.95 (stored as 49.9499999999999957...)
+    /// is seen as the tie it is. Rounding the raw double would wrongly give 49.9 and a FAIL.
     let roundAverage (average: float) : float =
-        System.Math.Round(average, 1, System.MidpointRounding.AwayFromZero)
+        float (System.Math.Round(decimal average, 1, System.MidpointRounding.AwayFromZero))
 
     /// Some true = passed, Some false = failed, None = no grades yet.
     /// Decided on the rounded average, i.e. exactly what the user sees (49.96 shows as 50.0 and passes).
